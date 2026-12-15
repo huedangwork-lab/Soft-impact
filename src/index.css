@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Montserrat", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #0F1115;
+  --color-surface: #151820;
+  --color-surface-elevated: #1A1E28;
+  --color-border-subtle: #242936;
+  --color-border-strong: #32394A;
+  --color-accent: #F59E0B;
+  --color-accent-hover: #FBBF24;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #0F1115;
+    color: #F3F4F6;
+    font-family: var(--font-sans);
+  }
+
+  /* Optical compensation for light text on dark backgrounds */
+  body {
+    letter-spacing: 0.008em;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Hide native number input spinners for clean custom stepper */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+}
+
+/* Subtle NLE timeline ruler background pattern */
+.nle-ruler-ticks {
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.14) 0px,
+      rgba(255, 255, 255, 0.14) 1px,
+      transparent 1px,
+      transparent 48px
+    ),
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.05) 0px,
+      rgba(255, 255, 255, 0.05) 1px,
+      transparent 1px,
+      transparent 12px
+    );
+  background-size: 100% 10px, 100% 5px;
+  background-position: bottom left;
+  background-repeat: no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

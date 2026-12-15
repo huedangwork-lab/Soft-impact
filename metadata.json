@@ -1,0 +1,6 @@
+{
+  "name": "Bảng Báo Giá Dịch Vụ Edit Video Short",
+  "description": "Bảng báo giá dịch vụ dựng video ngắn (TikTok, Reels, Shorts) dưới 60 giây kèm công cụ ước tính chi phí tự động.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
