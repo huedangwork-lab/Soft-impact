@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { PRICING_PACKAGES, PackageId, PricingPackage } from './data/rateCard';
+import {
+  ComboTierQuantity,
+  PRICING_PACKAGES,
+  PackageId,
+  PricingPackage,
+  getMonthlyComboTierForQuantity,
+} from './data/rateCard';
 import { PricingCard } from './components/PricingCard';
 import { CostCalculator } from './components/CostCalculator';
 import { WorkflowFooter } from './components/WorkflowFooter';
@@ -16,11 +22,24 @@ const PLAYHEAD_CLASS: Record<PackageId, string> = {
 export default function App() {
   const [selectedPackageId, setSelectedPackageId] = useState<PackageId>('monthly_combo');
   const [quantity, setQuantity] = useState<number>(10);
+  const [activeComboTier, setActiveComboTier] = useState<ComboTierQuantity>(10);
 
-  const handleSelectPackageFromCard = (pkg: PricingPackage) => {
+  const handleSelectComboTier = (tierQty: ComboTierQuantity) => {
+    setActiveComboTier(tierQty);
+    if (selectedPackageId === 'monthly_combo') {
+      setQuantity(tierQty);
+    }
+  };
+
+  const handleSelectPackageFromCard = (
+    pkg: PricingPackage,
+    tierQty?: ComboTierQuantity
+  ) => {
     setSelectedPackageId(pkg.id);
-    if (pkg.id === 'monthly_combo' && quantity < 10) {
-      setQuantity(10);
+    if (pkg.id === 'monthly_combo') {
+      const nextQty = tierQty ?? activeComboTier;
+      setActiveComboTier(nextQty);
+      setQuantity(nextQty);
     }
     const calculatorEl = document.getElementById('calculator');
     if (calculatorEl) {
@@ -30,13 +49,25 @@ export default function App() {
 
   const handleSelectPackageFromCalculator = (id: PackageId) => {
     setSelectedPackageId(id);
-    if (id === 'monthly_combo' && quantity < 10) {
-      setQuantity(10);
+    if (id === 'monthly_combo') {
+      if (quantity < 10) {
+        setQuantity(activeComboTier);
+      } else {
+        setActiveComboTier(getMonthlyComboTierForQuantity(quantity).quantity);
+      }
+    }
+  };
+
+  const handleQuantityChange = (nextQty: number) => {
+    setQuantity(nextQty);
+    if (selectedPackageId === 'monthly_combo' && nextQty >= 10) {
+      setActiveComboTier(getMonthlyComboTierForQuantity(nextQty).quantity);
     }
   };
 
   const handleResetCalculator = () => {
     setSelectedPackageId('monthly_combo');
+    setActiveComboTier(10);
     setQuantity(10);
   };
 
@@ -156,6 +187,8 @@ export default function App() {
                 key={pkg.id}
                 pkg={pkg}
                 isSelected={selectedPackageId === pkg.id}
+                activeComboTier={pkg.comboTiers ? activeComboTier : undefined}
+                onSelectComboTier={pkg.comboTiers ? handleSelectComboTier : undefined}
                 onSelect={handleSelectPackageFromCard}
               />
             ))}
@@ -167,7 +200,7 @@ export default function App() {
           selectedPackageId={selectedPackageId}
           quantity={quantity}
           onSelectPackage={handleSelectPackageFromCalculator}
-          onQuantityChange={setQuantity}
+          onQuantityChange={handleQuantityChange}
           onReset={handleResetCalculator}
         />
 

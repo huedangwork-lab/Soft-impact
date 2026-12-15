@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Minus, Plus, Copy, Check, RotateCcw, AlertTriangle, BadgePercent } from 'lucide-react';
 import {
+  MONTHLY_COMBO_TIERS,
   PRICING_PACKAGES,
   PackageId,
   calculateEstimate,
@@ -33,11 +34,15 @@ export function CostCalculator({
     unitPrice,
     totalPrice,
     savingsAmount,
+    tierSavingsAmount,
+    activeComboTier,
     isBelowMinimum,
     paymentPolicy,
     canUpgradeToCombo,
     potentialComboSavings,
   } = breakdown;
+
+  const isMonthlyCombo = pkg.id === 'monthly_combo';
 
   const handleInputChange = (value: string) => {
     if (value === '') {
@@ -51,14 +56,19 @@ export function CostCalculator({
   };
 
   const handleCopyEstimate = async () => {
+    const comboLabel =
+      activeComboTier && !isBelowMinimum ? ` — ${activeComboTier.label}` : '';
     const lines = [
-      'BẢNG ƯỚC TÍNH CHI PHÍ EDIT VIDEO SHORT (< 60 GIÂY)',
-      `• Gói dịch vụ: ${pkg.name}${pkg.subtitle ? ` (${pkg.subtitle})` : ''}`,
+      'BẢNG ƯỚC TÍNH CHI PHÍ EDIT VIDEO SHORT (DƯỚI 1P30S) - CUTFRAME',
+      `• Gói dịch vụ: ${pkg.name}${comboLabel}`,
       `• Số lượng: ${effectiveQuantity} video`,
-      `• Đơn giá: ${pkg.isStartingFrom ? 'Từ ' : ''}${formatVND(unitPrice)}${pkg.isStartingFrom ? '+' : ''}/video`,
+      `• Đơn giá áp dụng: ${pkg.isStartingFrom ? 'Từ ' : ''}${formatVND(unitPrice)}${pkg.isStartingFrom ? '+' : ''}/video`,
       `• Tổng chi phí ước tính: ${pkg.isStartingFrom ? 'Từ ' : ''}${formatVND(totalPrice)}${pkg.isStartingFrom ? '+' : ''}`,
+      ...(tierSavingsAmount > 0
+        ? [`• Tiết kiệm theo mốc combo: ${formatVND(tierSavingsAmount)} so với mức 150.000đ/video`]
+        : []),
       ...(savingsAmount > 0
-        ? [`• Tiết kiệm: ${formatVND(savingsAmount)} (25% so với gói lẻ)`]
+        ? [`• Tổng tiết kiệm so với gói tiêu chuẩn lẻ: ${formatVND(savingsAmount)}`]
         : []),
       `• Điều khoản thanh toán: ${paymentPolicy}`,
       '• Thời gian bàn giao: 1 – 2 ngày từ khi nhận đủ source | Miễn phí tối đa 3 lần chỉnh sửa/video.',
@@ -69,7 +79,6 @@ export function CostCalculator({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
-      // Fallback for restricted clipboard environments
       const textarea = document.createElement('textarea');
       textarea.value = lines.join('\n');
       textarea.style.position = 'fixed';
@@ -191,27 +200,55 @@ export function CostCalculator({
               </div>
             </div>
 
-            {/* Quick quantity presets */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs text-[#6B7280] mr-1">Chọn nhanh:</span>
-              {QUICK_QUANTITIES.map((preset) => {
-                const isActivePreset = effectiveQuantity === preset;
-                return (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => onQuantityChange(preset)}
-                    className={`min-h-[36px] min-w-[44px] px-2.5 py-1.5 rounded-md font-mono text-xs tabular-nums transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F59E0B] ${
-                      isActivePreset
-                        ? 'bg-[#252B3B] text-[#FBBF24] border border-[#F59E0B]/50'
-                        : 'bg-[#0F1115] text-[#9CA3AF] border border-[#232834] hover:text-[#F3F4F6] hover:border-[#32394A]'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Quick quantity presets (combo-aware when Monthly Combo is selected) */}
+            {isMonthlyCombo ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs text-[#6B7280] mr-1">Mốc combo:</span>
+                {MONTHLY_COMBO_TIERS.map((tier) => {
+                  const isActivePreset = effectiveQuantity === tier.quantity;
+                  return (
+                    <button
+                      key={tier.quantity}
+                      type="button"
+                      onClick={() => onQuantityChange(tier.quantity)}
+                      className={`min-h-[38px] px-3 py-1.5 rounded-md font-mono text-xs tabular-nums transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F59E0B] ${
+                        isActivePreset
+                          ? 'bg-[#252B3B] text-[#FBBF24] border border-[#F59E0B]/60 font-semibold'
+                          : 'bg-[#0F1115] text-[#9CA3AF] border border-[#232834] hover:text-[#F3F4F6] hover:border-[#32394A]'
+                      }`}
+                    >
+                      {tier.quantity} video ·{' '}
+                      {tier.totalPrice === 1500000
+                        ? '1,5tr'
+                        : tier.totalPrice === 3000000
+                          ? '3tr'
+                          : '4,5tr'}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs text-[#6B7280] mr-1">Chọn nhanh:</span>
+                {QUICK_QUANTITIES.map((preset) => {
+                  const isActivePreset = effectiveQuantity === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => onQuantityChange(preset)}
+                      className={`min-h-[36px] min-w-[44px] px-2.5 py-1.5 rounded-md font-mono text-xs tabular-nums transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F59E0B] ${
+                        isActivePreset
+                          ? 'bg-[#252B3B] text-[#FBBF24] border border-[#F59E0B]/50'
+                          : 'bg-[#0F1115] text-[#9CA3AF] border border-[#232834] hover:text-[#F3F4F6] hover:border-[#32394A]'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Contextual smart guidance notices */}
@@ -226,8 +263,8 @@ export function CostCalculator({
                   aria-hidden="true"
                 />
                 <span>
-                  <strong>Gói Combo Tháng</strong> yêu cầu tối thiểu{' '}
-                  <strong className="tabular-nums">10 video/tháng</strong> để áp dụng đơn giá 150.000đ/video.
+                  <strong>Gói Combo Tháng</strong> áp dụng từ tối thiểu{' '}
+                  <strong className="tabular-nums">10 video</strong> với đơn giá đồng mức 150.000đ/video (1,5tr · 3tr · 4,5tr).
                 </span>
               </div>
               <button
@@ -272,7 +309,11 @@ export function CostCalculator({
         <div className="lg:col-span-5 lg:border-l lg:border-[#242936] lg:pl-7 pt-5 lg:pt-0 border-t lg:border-t-0 border-[#242936] flex flex-col justify-between gap-5">
           <div>
             <div className="flex items-center justify-between gap-2 text-xs text-[#9CA3AF] mb-1.5">
-              <span>Tổng chi phí ước tính</span>
+              <span>
+                {activeComboTier && !isBelowMinimum
+                  ? `Tổng chi phí · ${activeComboTier.label}`
+                  : 'Tổng chi phí ước tính'}
+              </span>
               <span className="font-mono tabular-nums text-[#D1D5DB]">
                 {effectiveQuantity} × {pkg.isStartingFrom ? 'Từ ' : ''}
                 {formatVND(unitPrice)}
@@ -293,11 +334,15 @@ export function CostCalculator({
             </div>
 
             <div className="mt-2.5 space-y-1 text-xs">
-              {savingsAmount > 0 && (
+              {tierSavingsAmount > 0 ? (
+                <p className="text-[#FBBF24] font-medium tabular-nums">
+                  Tiết kiệm {formatVND(tierSavingsAmount)} so với mức 150.000đ/video (giảm {formatVND(savingsAmount)} so với lẻ)
+                </p>
+              ) : savingsAmount > 0 ? (
                 <p className="text-[#FBBF24] font-medium tabular-nums">
                   Đã tiết kiệm {formatVND(savingsAmount)} (25% so với gói tiêu chuẩn lẻ)
                 </p>
-              )}
+              ) : null}
               <p className="text-[#9CA3AF]">
                 Thanh toán áp dụng: <span className="text-[#E5E7EB]">{paymentPolicy}</span>
               </p>

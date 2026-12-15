@@ -1,4 +1,15 @@
 export type PackageId = 'basic' | 'standard' | 'monthly_combo' | 'real_estate';
+export type ComboTierQuantity = 10 | 20 | 30;
+
+export interface ComboTier {
+  quantity: ComboTierQuantity;
+  label: string;
+  shortLabel: string;
+  totalPrice: number;
+  unitPrice: number;
+  tierSavings: number;
+  savingsNote: string;
+}
 
 export interface PricingPackage {
   id: PackageId;
@@ -13,6 +24,7 @@ export interface PricingPackage {
   minQuantity: number;
   featured?: boolean;
   trackLabel: string;
+  comboTiers?: ComboTier[];
   features: string[];
   suitability: string;
 }
@@ -22,6 +34,46 @@ export interface WorkflowTerm {
   title: string;
   summary: string;
   detail: string;
+}
+
+export const MONTHLY_COMBO_TIERS: ComboTier[] = [
+  {
+    quantity: 10,
+    label: 'Gói 10 Video',
+    shortLabel: '10 Video',
+    totalPrice: 1500000,
+    unitPrice: 150000,
+    tierSavings: 0,
+    savingsNote: 'Tiết kiệm 500.000đ (25%)',
+  },
+  {
+    quantity: 20,
+    label: 'Gói 20 Video',
+    shortLabel: '20 Video',
+    totalPrice: 3000000,
+    unitPrice: 150000,
+    tierSavings: 0,
+    savingsNote: 'Tiết kiệm 1.000.000đ (25%)',
+  },
+  {
+    quantity: 30,
+    label: 'Gói 30 Video',
+    shortLabel: '30 Video',
+    totalPrice: 4500000,
+    unitPrice: 150000,
+    tierSavings: 0,
+    savingsNote: 'Tiết kiệm 1.500.000đ (25%)',
+  },
+];
+
+export function getMonthlyComboTierForQuantity(quantity: number): ComboTier {
+  if (quantity >= 30) {
+    return MONTHLY_COMBO_TIERS[2];
+  }
+  if (quantity >= 20) {
+    return MONTHLY_COMBO_TIERS[1];
+  }
+  return MONTHLY_COMBO_TIERS[0];
 }
 
 export const PRICING_PACKAGES: PricingPackage[] = [
@@ -64,18 +116,19 @@ export const PRICING_PACKAGES: PricingPackage[] = [
   {
     id: 'monthly_combo',
     index: '03',
-    kicker: 'Nổi bật · Tiết kiệm 25%',
+    kicker: 'Nổi bật · Combo Tháng',
     name: 'Gói Combo Tháng',
     shortName: 'Combo Tháng',
-    subtitle: 'Từ 10 video / tháng',
+    subtitle: 'Gói 10 / 20 / 30 video',
     pricePerVideo: 150000,
     originalPricePerVideo: 200000,
     minQuantity: 10,
     featured: true,
     trackLabel: 'V3 · PRO SERIES',
+    comboTiers: MONTHLY_COMBO_TIERS,
     features: [
       'Đầy đủ quyền lợi của Gói Tiêu Chuẩn (Viral Standard)',
-      'Đặt tối thiểu từ 10 video/tháng trở lên',
+      'Đặt theo gói 10, 20 hoặc 30 video — đồng giá 150.000đ/video',
       'Ưu tiên tiến độ bàn giao nhanh & ổn định',
       'Đồng bộ font chữ, màu sắc & nhận diện kênh',
     ],
@@ -140,6 +193,8 @@ export interface CostBreakdown {
   unitPrice: number;
   totalPrice: number;
   savingsAmount: number;
+  tierSavingsAmount: number;
+  activeComboTier: ComboTier | null;
   isBelowMinimum: boolean;
   paymentPolicy: string;
   canUpgradeToCombo: boolean;
@@ -151,10 +206,20 @@ export function calculateEstimate(packageId: PackageId, rawQuantity: number): Co
   const quantity = Math.max(1, Math.min(200, Math.floor(rawQuantity || 1)));
   const isBelowMinimum = quantity < pkg.minQuantity;
 
-  const totalPrice = pkg.pricePerVideo * quantity;
+  const activeComboTier =
+    pkg.id === 'monthly_combo' ? getMonthlyComboTierForQuantity(quantity) : null;
+
+  const unitPrice = activeComboTier ? activeComboTier.unitPrice : pkg.pricePerVideo;
+  const totalPrice = unitPrice * quantity;
+
   const savingsAmount =
     pkg.originalPricePerVideo && !isBelowMinimum
-      ? (pkg.originalPricePerVideo - pkg.pricePerVideo) * quantity
+      ? (pkg.originalPricePerVideo - unitPrice) * quantity
+      : 0;
+
+  const tierSavingsAmount =
+    activeComboTier && !isBelowMinimum
+      ? (MONTHLY_COMBO_TIERS[0].unitPrice - unitPrice) * quantity
       : 0;
 
   const paymentPolicy =
@@ -163,14 +228,18 @@ export function calculateEstimate(packageId: PackageId, rawQuantity: number): Co
       : 'Thanh toán cuốn chiếu theo từng đợt hoàn thiện';
 
   const canUpgradeToCombo = pkg.id === 'standard' && quantity >= 10;
-  const potentialComboSavings = canUpgradeToCombo ? (200000 - 150000) * quantity : 0;
+  const upgradeTier = canUpgradeToCombo ? getMonthlyComboTierForQuantity(quantity) : null;
+  const potentialComboSavings =
+    canUpgradeToCombo && upgradeTier ? (200000 - upgradeTier.unitPrice) * quantity : 0;
 
   return {
     pkg,
     effectiveQuantity: quantity,
-    unitPrice: pkg.pricePerVideo,
+    unitPrice,
     totalPrice,
     savingsAmount,
+    tierSavingsAmount,
+    activeComboTier,
     isBelowMinimum,
     paymentPolicy,
     canUpgradeToCombo,
